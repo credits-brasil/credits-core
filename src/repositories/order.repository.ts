@@ -190,11 +190,21 @@ export const listOrders = (input: {
   search?: string;
   status?: "PROCESS" | "SUCCESS" | "FAILED";
   companyId?: string;
+  startDate?: Date;
+  endDate?: Date;
 }) => {
   const search = input.search?.trim();
   const where = {
     ...(input.status ? { status: input.status } : {}),
     ...(input.companyId ? { company_id: input.companyId } : {}),
+    ...(input.startDate || input.endDate
+      ? {
+          createdAt: {
+            ...(input.startDate ? { gte: input.startDate } : {}),
+            ...(input.endDate ? { lte: input.endDate } : {}),
+          },
+        }
+      : {}),
     ...(search
       ? {
           OR: [
