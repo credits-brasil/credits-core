@@ -1,8 +1,11 @@
-import sgMail from "@sendgrid/mail";
+import { Resend } from "resend";
 
-const PASSWORD_RESET_TEMPLATE_ID = "d-ac26e43697384e2d92d19842a990f153";
-const ADMIN_WELCOME_TEMPLATE_ID = "d-6a5b698a089145fba2721351e8ec0f03";
-const USER_WELCOME_TEMPLATE_ID = "d-fe982c529957400bb13ce18a6551507d";
+import {
+  adminWelcomeTemplate,
+  EmailContent,
+  passwordResetCodeTemplate,
+  userWelcomeTemplate,
+} from "./email-templates";
 
 interface PasswordResetCodeInput {
   email: string;
@@ -25,76 +28,80 @@ interface UserWelcomeEmailInput {
   loginUrl?: string;
 }
 
-function getSendGridConfig() {
-  const apiKey = process.env.SENDGRID_API_KEY;
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL;
+let resendClient: Resend | null = null;
+
+function getResendConfig() {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
 
   if (!apiKey || !fromEmail) {
-    throw new Error("SendGrid não está configurado.");
+    throw new Error("Resend não está configurado.");
   }
 
-  return { apiKey, fromEmail };
+  if (!resendClient) {
+    resendClient = new Resend(apiKey);
+  }
+
+  return { resend: resendClient, fromEmail };
+}
+
+async function sendEmail(to: string, content: EmailContent) {
+  const { resend, fromEmail } = getResendConfig();
+
+  const { error } = await resend.emails.send({
+    from: fromEmail,
+    to,
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+  });
+
+  // O SDK do Resend não lança exceção: retorna { data, error }.
+  if (error) {
+    throw new Error(`Falha ao enviar e-mail via Resend: ${error.message}`);
+  }
 }
 
 export async function sendPasswordResetCode(input: PasswordResetCodeInput) {
-  const { apiKey, fromEmail } = getSendGridConfig();
-
-  sgMail.setApiKey(apiKey);
-
-  await sgMail.send({
-    to: input.email,
-    from: fromEmail,
-    templateId: PASSWORD_RESET_TEMPLATE_ID,
-    dynamicTemplateData: {
+  await sendEmail(
+    input.email,
+    passwordResetCodeTemplate({
       userName: input.userName,
       verificationCode: input.verificationCode,
       expirationMinutes: input.expirationMinutes,
-      year: new Date().getFullYear(),
-    },
-  });
+    }),
+  );
 }
 
 export async function sendAdminWelcomeEmail(input: AdminWelcomeEmailInput) {
-  const { apiKey, fromEmail } = getSendGridConfig();
   const loginUrl =
     input.loginUrl ||
-    `${process.env.FRONTEND_URL || "https://creditsbrasil.com.br".replace(/\/$/, "")}/`;
+    `${process.env.FRONTEND_URL || "https://controle-sistema.creditsbrasil.com.br".replace(/\/$/, "")}/`;
 
-  sgMail.setApiKey(apiKey);
-
-  await sgMail.send({
-    to: input.email,
-    from: fromEmail,
-    templateId: ADMIN_WELCOME_TEMPLATE_ID,
-    dynamicTemplateData: {
-      email: input.email,
+  await sendEmail(
+    input.email,
+    adminWelcomeTemplate({
       name: input.name || "",
+      email: input.email,
       temporaryPassword: input.temporaryPassword,
       loginUrl,
-      year: new Date().getFullYear(),
-    },
-  });
+    }),
+  );
 }
 
 export async function sendUserWelcomeEmail(input: UserWelcomeEmailInput) {
-  const { apiKey, fromEmail } = getSendGridConfig();
   const loginUrl =
     input.loginUrl ||
-    `${process.env.FRONTEND_URL || "https://creditsbrasil.com.br"}`.replace(/\/$/, "");
+    `${process.env.FRONTEND_URL || "https://sistema.creditsbrasil.com.br"}`.replace(/\/$/, "");
 
-  sgMail.setApiKey(apiKey);
-
-  await sgMail.send({
-    to: input.email,
-    from: fromEmail,
-    templateId: USER_WELCOME_TEMPLATE_ID,
-    dynamicTemplateData: {
+  await sendEmail(
+    input.email,
+    userWelcomeTemplate({
       userName: input.name,
       loginType: "E-mail",
       login: input.email,
       temporaryPassword: input.temporaryPassword,
       loginUrl,
-      year: new Date().getFullYear(),
-    },
-  });
+    }),
+  );
 }

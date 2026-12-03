@@ -91,7 +91,7 @@ export async function spcRoutes(server: FastifyInstance) {
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
-  }>("/api/630", spc630Controller);
+  }>("/api/630-spc-positivo-basico", spc630Controller);
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
@@ -99,7 +99,7 @@ export async function spcRoutes(server: FastifyInstance) {
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
-  }>("/api/632", spc632Controller);
+  }>("/api/632-spc-avancada", spc632Controller);
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
@@ -115,7 +115,7 @@ export async function spcRoutes(server: FastifyInstance) {
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
-  }>("/api/675", spc675Controller);
+  }>("/api/675-spc-positivo-intermediario-pf", spc675Controller);
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
@@ -127,7 +127,7 @@ export async function spcRoutes(server: FastifyInstance) {
 
   server.get<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[] };
-  }>("/api/678", spc678Controller);
+  }>("/api/678-spc-positivo-intermediario-pj", spc678Controller);
 
   server.post<{
     Body: { document: string; typeDocument: "CPF" | "CNPJ"; insumos: number[]; companyId: string; telefone?: string };
