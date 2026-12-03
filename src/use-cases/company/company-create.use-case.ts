@@ -3,7 +3,6 @@ import { CreateCompanyInput } from "@/interfaces/company";
 import {
   createCompany,
   findCompanyByCnpj,
-  updateCompany,
 } from "@/repositories/company.repository";
 import { FriendlyError } from "@/utils";
 import { encryptCompanyPassword } from "@/utils/kms";
@@ -32,25 +31,18 @@ export async function companyCreateUseCase(input: CreateCompanyInput) {
     });
   }
 
-  const createdCompany = await createCompany({
+  // O operator_SPC é o EncryptionContext do KMS, então a senha já pode ser
+  // criptografada antes de criar a empresa (um único insert).
+  const encryptedPassword = await encryptCompanyPassword(
+    operator_SPC,
+    operator_SPC_password,
+  );
+
+  return createCompany({
     ...input,
     cnpj,
     name,
     operator_SPC,
+    operator_SPC_password: encryptedPassword,
   });
-
-  if (operator_SPC_password) {
-    const encryptedPassword = await encryptCompanyPassword(
-      createdCompany.id,
-      operator_SPC_password,
-    );
-
-    const companyWithEncryptedPassword = await updateCompany(createdCompany.id, {
-      operator_SPC_password: encryptedPassword,
-    });
-
-    return companyWithEncryptedPassword;
-  }
-
-  return createdCompany;
 }

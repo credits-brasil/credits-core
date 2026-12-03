@@ -5,6 +5,13 @@ import { listSpcInputDetailsByCodes } from "@/repositories/spc-input.repository"
 import { findSpcOrderSnapshotsByOrderIds } from "@/repositories/spc-order-persistence.repository";
 import { requireAdmin } from "@/utils/admin-auth";
 
+/** undefined = não informado; null = valor inválido. */
+function parseDateParam(value?: string): Date | undefined | null {
+  if (!value?.trim()) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export const orderListController = async (
   request: FastifyRequest<{
     Querystring: {
@@ -13,6 +20,8 @@ export const orderListController = async (
       search?: string;
       status?: "PROCESS" | "SUCCESS" | "FAILED";
       companyId?: string;
+      startDate?: string;
+      endDate?: string;
     };
   }>,
   reply: FastifyReply,
@@ -21,12 +30,28 @@ export const orderListController = async (
 
   const page = Math.max(Number(request.query.page ?? 1) || 1, 1);
   const pageSize = Math.min(Math.max(Number(request.query.pageSize ?? 20) || 20, 1), 100);
+  const startDate = parseDateParam(request.query.startDate);
+  const endDate = parseDateParam(request.query.endDate);
+
+  if (startDate === null || endDate === null) {
+    return reply.code(400).send({ statusCode: 400, message: "Data inválida." });
+  }
+
+  if (startDate && endDate && startDate > endDate) {
+    return reply.code(400).send({
+      statusCode: 400,
+      message: "A data inicial deve ser anterior à data final.",
+    });
+  }
+
   const [orders, total] = await listOrders({
     page,
     pageSize,
     search: request.query.search,
     status: request.query.status,
     companyId: request.query.companyId,
+    startDate,
+    endDate,
   });
 
   const snapshots = await findSpcOrderSnapshotsByOrderIds(
