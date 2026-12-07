@@ -10,7 +10,11 @@ import {
   updateCompanyUser,
   updateUser,
 } from "@/repositories/user.repository";
-import { sendUserWelcomeEmail } from "@/services/email.service";
+import { prisma } from "@/repositories/prisma";
+import {
+  sendUserWelcomeEmail,
+  WELCOME_EMAIL_TRANSACTION_TIMEOUT_MS,
+} from "@/services/email.service";
 import { FriendlyError } from "@/utils";
 
 const normalizeUserRole = (role?: "ADMIN" | "USER" | "OPERATOR") => {
@@ -106,83 +110,102 @@ export async function userCreateUseCase(
     });
   }
 
-  if (!user) {
-    user = await createUser({ user: userCode || null, name, cpf, email: email || null, phone, password });
-  } else {
-    const hasDifferentData =
-      name !== user.name ||
-      email !== user.email ||
-      phone !== user.phone ||
-      userCode !== user.user ||
-      password !== user.password;
+  const existingUser = user;
 
-    if (hasDifferentData) {
-      user = await updateUser(user.id, {
-        user: userCode,
-        name,
-        cpf,
-        email,
-        phone,
-        password,
-      });
-    }
-  }
+  // Tudo é gravado numa transação junto com o envio do e-mail de boas-vindas:
+  // se o envio falhar, nenhum dado (usuário, senha nova ou vínculo) é gravado.
+  return prisma.$transaction(
+    async (transaction) => {
+      let savedUser = existingUser;
 
-  if (!user) {
-    throw new FriendlyError({
-      message: AppError.INVALID_PAYLOAD,
-      context: "user.create.userUnavailable",
-      code: 500,
-    });
-  }
+      if (!savedUser) {
+        savedUser = await createUser(
+          { user: userCode || null, name, cpf, email: email || null, phone, password },
+          transaction,
+        );
+      } else {
+        const hasDifferentData =
+          name !== savedUser.name ||
+          email !== savedUser.email ||
+          phone !== savedUser.phone ||
+          userCode !== savedUser.user ||
+          password !== savedUser.password;
 
-  const existingRelation = await findCompanyUserByCompanyAndUser(companyId, user.id);
-
-  if (existingRelation && existingRelation.status === "ACTIVE") {
-    throw new FriendlyError({
-      message: AppError.USER_ALREADY_EXISTS,
-      context: "user.create.alreadyExists",
-      code: 409,
-    });
-  }
-
-  if (existingRelation) {
-    const companyUser = await updateCompanyUser(existingRelation.id, {
-      role: normalizeUserRole(input.role ?? existingRelation.role),
-      status: input.status ?? "ACTIVE",
-    });
-
-    if (email) {
-      try {
-        await sendUserWelcomeEmail({
-          email,
-          name,
-          temporaryPassword: password,
-        });
-      } catch (error) {
-        console.error("Failed to send user welcome email", error);
+        if (hasDifferentData) {
+          savedUser = await updateUser(
+            savedUser.id,
+            {
+              user: userCode,
+              name,
+              cpf,
+              email,
+              phone,
+              password,
+            },
+            transaction,
+          );
+        }
       }
-    }
 
-    return companyUser;
-  }
+      if (!savedUser) {
+        throw new FriendlyError({
+          message: AppError.INVALID_PAYLOAD,
+          context: "user.create.userUnavailable",
+          code: 500,
+        });
+      }
 
-  const companyUser = await createCompanyUser(companyId, user.id, {
-    role: normalizedRole,
-    status: input.status ?? "ACTIVE",
-  });
+      // Um usuário recém-criado nesta transação ainda não tem vínculo com empresas.
+      const existingRelation = existingUser
+        ? await findCompanyUserByCompanyAndUser(companyId, savedUser.id)
+        : null;
 
-  if (email) {
-    try {
-      await sendUserWelcomeEmail({
-        email,
-        name,
-        temporaryPassword: password,
-      });
-    } catch (error) {
-      console.error("Failed to send user welcome email", error);
-    }
-  }
+      if (existingRelation && existingRelation.status === "ACTIVE") {
+        throw new FriendlyError({
+          message: AppError.USER_ALREADY_EXISTS,
+          context: "user.create.alreadyExists",
+          code: 409,
+        });
+      }
 
-  return companyUser;
+      const companyUser = existingRelation
+        ? await updateCompanyUser(
+            existingRelation.id,
+            {
+              role: normalizeUserRole(input.role ?? existingRelation.role),
+              status: input.status ?? "ACTIVE",
+            },
+            transaction,
+          )
+        : await createCompanyUser(
+            companyId,
+            savedUser.id,
+            {
+              role: normalizedRole,
+              status: input.status ?? "ACTIVE",
+            },
+            transaction,
+          );
+
+      if (email) {
+        try {
+          await sendUserWelcomeEmail({
+            email,
+            name,
+            temporaryPassword: password,
+          });
+        } catch (error) {
+          console.error("Failed to send user welcome email", error);
+          throw new FriendlyError({
+            message: AppError.WELCOME_EMAIL_FAILED,
+            context: "user.create.welcomeEmail",
+            code: 502,
+          });
+        }
+      }
+
+      return companyUser;
+    },
+    { timeout: WELCOME_EMAIL_TRANSACTION_TIMEOUT_MS },
+  );
 }

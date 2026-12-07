@@ -7,6 +7,7 @@ export enum AppError {
   USER_EMAIL_ALREADY_EXISTS = "Já existe um usuário cadastrado com este e-mail.",
   USER_PHONE_ALREADY_EXISTS = "Já existe um usuário cadastrado com este celular.",
   USER_EMAIL_AND_PHONE_ALREADY_EXISTS = "Já existe um usuário cadastrado com este e-mail e celular.",
+  WELCOME_EMAIL_FAILED = "Não foi possível enviar o e-mail com as credenciais de acesso. O cadastro não foi realizado, tente novamente.",
 }
 
 export enum AppMessages {

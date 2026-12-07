@@ -6,7 +6,9 @@ import {
   authUserForgotPasswordController,
   authUserLoginController,
   authUserRefreshController,
+  authUserResendLoginOtpController,
   authUserResetPasswordController,
+  authUserVerifyLoginOtpController,
   authUserVerifyResetCodeController,
 } from "@/controllers/auth-user";
 import {
@@ -15,6 +17,8 @@ import {
   AuthForgotPasswordBody,
   AuthLoginBody,
   AuthResetUserPasswordBody,
+  AuthLoginOtpResendBody,
+  AuthLoginOtpVerifyBody,
   AuthVerifyResetCodeBody,
 } from "@/models/auth.model";
 
@@ -22,6 +26,16 @@ export async function authUserRoutes(server: FastifyInstance) {
   server.post<{
     Body: AuthLoginBody;
   }>("/api/auth/user/login", authUserLoginController);
+
+  server.post<{ Body: AuthLoginOtpVerifyBody }>(
+    "/api/auth/user/login/verify-otp",
+    authUserVerifyLoginOtpController,
+  );
+
+  server.post<{ Body: AuthLoginOtpResendBody }>(
+    "/api/auth/user/login/resend-otp",
+    authUserResendLoginOtpController,
+  );
 
   server.post<{ Body: { refreshToken: string } }>(
     "/api/auth/user/refresh", authUserRefreshController,

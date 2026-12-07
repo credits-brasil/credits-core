@@ -28,20 +28,20 @@ export async function authForgotPasswordUseCase(email: string) {
     verificationCode: code, expirationMinutes: 2,
   });
 
-  await prisma.passwordResetCode.updateMany({
+  await prisma.verificationCode.updateMany({
     where: { adminId: admin.id, usedAt: null },
     data: { usedAt: new Date() },
   });
 
-  await prisma.passwordResetCode.create({
+  await prisma.verificationCode.create({
     data: {
       adminId: admin.id,
       userId: null,
-      target: "ADMIN",
+      purpose: "PASSWORD_RESET", target: "ADMIN",
       code,
-      resetToken: null,
-      codeExpiresAt: new Date(Date.now() + 2 * 60_000),
-      resetTokenExpiresAt: null,
+      token: null,
+      expiresAt: new Date(Date.now() + 2 * 60_000),
+      tokenExpiresAt: null,
       attempts: 0,
       usedAt: null,
     },

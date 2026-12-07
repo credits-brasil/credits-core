@@ -17,7 +17,7 @@ model Admin {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   status         AdminStatus         @default(ACTIVE)
-  passwordResets PasswordResetCode[]
+  verificationCodes VerificationCode[]
 
   @@index([name])
   @@index([status])
@@ -95,7 +95,7 @@ model User {
   email          String?             @unique
   phone          String              @unique
   companies      CompanyUser[]
-  passwordResets PasswordResetCode[]
+  verificationCodes VerificationCode[]
 
   @@index([user])
   @@index([cpf])
@@ -121,30 +121,37 @@ model Session {
   @@map("sessions")
 }
 
-enum PasswordResetTarget {
+enum VerificationCodeTarget {
   ADMIN
   USER
 }
 
-model PasswordResetCode {
-  id                  String              @id @default(uuid())
-  adminId             String?
-  admin               Admin?              @relation(fields: [adminId], references: [id], onDelete: Cascade)
-  userId              String?
-  user                User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  target              PasswordResetTarget
-  code                String
-  resetToken          String?             @unique
-  codeExpiresAt       DateTime
-  resetTokenExpiresAt DateTime?
-  attempts            Int                 @default(0)
-  usedAt              DateTime?
-  createdAt           DateTime            @default(now())
+enum VerificationCodePurpose {
+  PASSWORD_RESET
+  LOGIN_OTP
+}
 
-  @@index([adminId, codeExpiresAt])
-  @@index([userId, codeExpiresAt])
+/// Códigos de 6 dígitos enviados por e-mail: redefinição de senha e OTP de login.
+model VerificationCode {
+  id             String                  @id @default(uuid())
+  purpose        VerificationCodePurpose @default(PASSWORD_RESET)
+  target         VerificationCodeTarget
+  adminId        String?
+  admin          Admin?                  @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code           String
+  token          String?                 @unique
+  expiresAt      DateTime
+  tokenExpiresAt DateTime?
+  attempts       Int                     @default(0)
+  usedAt         DateTime?
+  createdAt      DateTime                @default(now())
+
+  @@index([adminId, expiresAt])
+  @@index([userId, expiresAt])
   @@index([target, createdAt])
-  @@map("password_reset_codes")
+  @@map("verification_codes")
 }
 
 model CompanyUser {

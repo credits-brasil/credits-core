@@ -1,6 +1,6 @@
 import { hashPassword } from "@/utils";
 
-import { prisma } from "./prisma";
+import { DbClient, prisma } from "./prisma";
 
 const safeSelect = {
   id: true,
@@ -35,8 +35,8 @@ const safeSelect = {
   },
 } as const;
 
-export const createCompanyUser = (companyId: string, userId: string, data: { role?: string; status?: string }) => {
-  return prisma.companyUser.create({
+export const createCompanyUser = (companyId: string, userId: string, data: { role?: string; status?: string }, db: DbClient = prisma) => {
+  return db.companyUser.create({
     data: {
       companyId,
       userId,
@@ -101,8 +101,8 @@ export const listUsersWithCompanies = () => {
   });
 };
 
-export const updateCompanyUser = (id: string, data: { role?: string; status?: string }) => {
-  return prisma.companyUser.update({
+export const updateCompanyUser = (id: string, data: { role?: string; status?: string }, db: DbClient = prisma) => {
+  return db.companyUser.update({
     where: { id },
     data: {
       role: data.role as any,
@@ -120,9 +120,9 @@ export const softDeleteCompanyUser = (id: string) => {
   });
 };
 
-export const createUser = (data: { user?: string | null; name: string; cpf: string; email?: string | null; phone: string; password: string; acceptedTerms?: boolean }) => {
+export const createUser = (data: { user?: string | null; name: string; cpf: string; email?: string | null; phone: string; password: string; acceptedTerms?: boolean }, db: DbClient = prisma) => {
 
-  return prisma.user.create({
+  return db.user.create({
     data: {
       ...data,
       user: data.user?.trim() || null,
@@ -223,8 +223,8 @@ export const findUserByPhone = (phone: string) => {
   });
 };
 
-export const updateUser = (id: string, data: { user?: string; name?: string; cpf?: string; email?: string; phone?: string; password?: string; acceptedTerms?: boolean }) => {
-  return prisma.user.update({
+export const updateUser = (id: string, data: { user?: string; name?: string; cpf?: string; email?: string; phone?: string; password?: string; acceptedTerms?: boolean }, db: DbClient = prisma) => {
+  return db.user.update({
     where: { id },
     data: {
       ...data,

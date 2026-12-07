@@ -3,6 +3,7 @@ export enum AppError {
   INVALID_PAYLOAD = "Campos obrigatórios não informados.",
   ADMIN_NOT_FOUND = "Usuário não encontrado.",
   ADMIN_ALREADY_EXISTS = "Já existe um usuário cadastrado com este CPF ou e-mail.",
+  WELCOME_EMAIL_FAILED = "Não foi possível enviar o e-mail com as credenciais de acesso. O cadastro não foi realizado, tente novamente.",
 }
 
 export enum AppMessages {

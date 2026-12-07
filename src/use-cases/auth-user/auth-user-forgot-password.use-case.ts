@@ -31,7 +31,7 @@ export async function authUserForgotPasswordUseCase(email: string) {
   }
 
   const token = randomInt(0, 1_000_000).toString().padStart(6, "0");
-  const codeExpiresAt = Date.now() + 1000 * 60 * RESET_CODE_EXPIRATION_MINUTES;
+  const expiresAt = Date.now() + 1000 * 60 * RESET_CODE_EXPIRATION_MINUTES;
 
   await sendPasswordResetCode({
     email: user.email ?? normalizedEmail,
@@ -40,20 +40,20 @@ export async function authUserForgotPasswordUseCase(email: string) {
     expirationMinutes: RESET_CODE_EXPIRATION_MINUTES,
   });
 
-  await prisma.passwordResetCode.updateMany({
-    where: { userId: user.id, usedAt: null, target: "USER" },
+  await prisma.verificationCode.updateMany({
+    where: { userId: user.id, usedAt: null, purpose: "PASSWORD_RESET", target: "USER" },
     data: { usedAt: new Date() },
   });
 
-  await prisma.passwordResetCode.create({
+  await prisma.verificationCode.create({
     data: {
       userId: user.id,
       adminId: null,
-      target: "USER",
+      purpose: "PASSWORD_RESET", target: "USER",
       code: token,
-      resetToken: null,
-      codeExpiresAt: new Date(codeExpiresAt),
-      resetTokenExpiresAt: null,
+      token: null,
+      expiresAt: new Date(expiresAt),
+      tokenExpiresAt: null,
       attempts: 0,
       usedAt: null,
     },
@@ -73,14 +73,14 @@ export async function verifyUserPasswordResetCode(email: string, code: string) {
   const normalizedCode = typeof code === "string" ? code.trim() : "";
   const user = await findUserByEmail(normalizedEmail);
   const record = user
-    ? await prisma.passwordResetCode.findFirst({
-        where: { userId: user.id, usedAt: null, target: "USER" },
+    ? await prisma.verificationCode.findFirst({
+        where: { userId: user.id, usedAt: null, purpose: "PASSWORD_RESET", target: "USER" },
         orderBy: { createdAt: "desc" },
       })
     : null;
 
-  if (record?.codeExpiresAt && record.codeExpiresAt.getTime() < Date.now()) {
-    await prisma.passwordResetCode.update({
+  if (record?.expiresAt && record.expiresAt.getTime() < Date.now()) {
+    await prisma.verificationCode.update({
       where: { id: record.id },
       data: { usedAt: new Date() },
     });
@@ -105,13 +105,13 @@ export async function verifyUserPasswordResetCode(email: string, code: string) {
   }
 
   const resetToken = randomUUID();
-  const resetTokenExpiresAt = new Date(
+  const tokenExpiresAt = new Date(
     Date.now() + 1000 * 60 * RESET_TOKEN_EXPIRATION_MINUTES,
   );
 
-  await prisma.passwordResetCode.update({
+  await prisma.verificationCode.update({
     where: { id: record.id },
-    data: { resetToken, resetTokenExpiresAt, attempts: 0 },
+    data: { token: resetToken, tokenExpiresAt, attempts: 0 },
   });
 
   return { valid: true, resetToken };
@@ -135,22 +135,22 @@ export async function resetUserPassword(
     });
   }
 
-  const record = await prisma.passwordResetCode.findFirst({
+  const record = await prisma.verificationCode.findFirst({
     where: {
       userId: user.id,
       usedAt: null,
-      target: "USER",
-      resetToken: normalizedResetToken,
+      purpose: "PASSWORD_RESET", target: "USER",
+      token: normalizedResetToken,
     },
     orderBy: { createdAt: "desc" },
   });
 
   if (
     record &&
-    (!record.resetTokenExpiresAt ||
-      record.resetTokenExpiresAt.getTime() < Date.now())
+    (!record.tokenExpiresAt ||
+      record.tokenExpiresAt.getTime() < Date.now())
   ) {
-    await prisma.passwordResetCode.update({
+    await prisma.verificationCode.update({
       where: { id: record.id },
       data: { usedAt: new Date() },
     });
@@ -171,7 +171,7 @@ export async function resetUserPassword(
   }
 
   await prisma.$transaction(async (transaction) => {
-    const consumed = await transaction.passwordResetCode.updateMany({
+    const consumed = await transaction.verificationCode.updateMany({
       where: { id: record.id, usedAt: null },
       data: { usedAt: new Date() },
     });
