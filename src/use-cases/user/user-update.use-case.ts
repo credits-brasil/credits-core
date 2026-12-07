@@ -6,6 +6,8 @@ import {
   updateUser,
 } from "@/repositories/user.repository";
 import { FriendlyError } from "@/utils";
+import { normalizeUserEnabledInputs } from "@/use-cases/product";
+import { normalizeUserProducts } from "./user-create.use-case";
 
 const normalizeUserRole = (role?: "ADMIN" | "USER" | "OPERATOR") => {
   if (role === "OPERATOR") {
@@ -18,7 +20,7 @@ const normalizeUserRole = (role?: "ADMIN" | "USER" | "OPERATOR") => {
 export async function userUpdateUseCase(
   companyId: string,
   userRelationId: string,
-  input: { name?: string; cpf?: string; email?: string; phone?: string; password?: string; role?: "ADMIN" | "USER" | "OPERATOR"; status?: "ACTIVE" | "INACTIVE" },
+  input: { name?: string; cpf?: string; email?: string; phone?: string; password?: string; role?: "ADMIN" | "USER" | "OPERATOR"; status?: "ACTIVE" | "INACTIVE"; products?: string[]; enabledInputs?: Record<string, Record<string, string[]>> },
 ) {
   const company = await findCompanyById(companyId);
 
@@ -50,8 +52,25 @@ export async function userUpdateUseCase(
     });
   }
 
+  const products =
+    input.products !== undefined
+      ? await normalizeUserProducts(input.products, company.products)
+      : undefined;
+
+  // Recalcula quando produtos ou insumos mudam: produto recém-liberado sem lista recebe os insumos da empresa.
+  const enabledInputs =
+    input.enabledInputs !== undefined || products !== undefined
+      ? normalizeUserEnabledInputs(
+          input.enabledInputs ?? relation.enabledInputs,
+          products ?? relation.products,
+          company.enabledInputs,
+        )
+      : undefined;
+
   return updateCompanyUser(userRelationId, {
     role: normalizeUserRole(input.role ?? relation.role),
     status: input.status ?? relation.status,
+    products,
+    enabledInputs,
   });
 }

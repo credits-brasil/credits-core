@@ -6,6 +6,7 @@ import { FriendlyError } from "@/utils/friendly-error";
 
 import { AppError, AppMessages } from "@/constants/spc";
 import { requireUserCompany } from "@/utils/user-auth";
+import { assertProductInputsEnabled } from "@/use-cases/product";
 
 export const spc325Controller = async (
   request: FastifyRequest<{
@@ -25,13 +26,14 @@ export const spc325Controller = async (
   const { document, typeDocument, insumos, companyId } = request.body;
 
   const authStartedAt = Date.now();
-  const authenticatedUser = await requireUserCompany(request, reply, companyId);
+  const authenticatedUser = await requireUserCompany(request, reply, companyId, "325");
   if (!authenticatedUser) return;
   const authMs = Date.now() - authStartedAt;
 
   const spcUseCases = new SPCUseCases();
 
   try {
+    await assertProductInputsEnabled("325", typeDocument, insumos, authenticatedUser.enabledInputs);
     const useCaseStartedAt = Date.now();
     const spc = await spcUseCases.spc325(document, typeDocument, insumos, {
       userId: authenticatedUser.id,

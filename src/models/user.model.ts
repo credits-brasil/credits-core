@@ -8,6 +8,8 @@ export interface CompanyUserCreateBody {
   phone: string;
   role?: CompanyUserRole;
   status?: "ACTIVE" | "INACTIVE";
+  products?: string[];
+  enabledInputs?: Record<string, Record<string, string[]>>;
 }
 
 export interface CompanyUserUpdateBody {
@@ -19,6 +21,8 @@ export interface CompanyUserUpdateBody {
   password?: string;
   role?: CompanyUserRole;
   status?: "ACTIVE" | "INACTIVE";
+  products?: string[];
+  enabledInputs?: Record<string, Record<string, string[]>>;
 }
 
 export interface CompanyUserIdParams {

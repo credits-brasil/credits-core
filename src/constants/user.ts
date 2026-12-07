@@ -3,6 +3,7 @@ export enum AppError {
   INVALID_PAYLOAD = "Campos obrigatórios não informados.",
   COMPANY_NOT_FOUND = "Empresa não encontrada.",
   USER_NOT_FOUND = "Usuário não encontrado.",
+  INVALID_PRODUCTS = "Selecione ao menos um produto liberado para a empresa.",
   USER_ALREADY_EXISTS = "Já existe um usuário cadastrado com este CPF para esta empresa.",
   USER_EMAIL_ALREADY_EXISTS = "Já existe um usuário cadastrado com este e-mail.",
   USER_PHONE_ALREADY_EXISTS = "Já existe um usuário cadastrado com este celular.",

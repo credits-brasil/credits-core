@@ -1,10 +1,12 @@
 import { AppError } from "@/constants/company";
+import { normalizeCompanyEnabledInputs, normalizeProductCodes } from "@/use-cases/product";
 import { CreateCompanyInput } from "@/interfaces/company";
 import {
   createCompany,
   findCompanyByCnpj,
 } from "@/repositories/company.repository";
 import { FriendlyError } from "@/utils";
+import { normalizeProductTrials } from "@/utils/product-trials";
 import { encryptCompanyPassword } from "@/utils/kms";
 
 export async function companyCreateUseCase(input: CreateCompanyInput) {
@@ -17,6 +19,16 @@ export async function companyCreateUseCase(input: CreateCompanyInput) {
     throw new FriendlyError({
       message: AppError.INVALID_PAYLOAD,
       context: "company.create.validation",
+      code: 400,
+    });
+  }
+
+  const products = await normalizeProductCodes(input.products);
+
+  if (!products) {
+    throw new FriendlyError({
+      message: AppError.INVALID_PRODUCTS,
+      context: "company.create.products",
       code: 400,
     });
   }
@@ -44,5 +56,8 @@ export async function companyCreateUseCase(input: CreateCompanyInput) {
     name,
     operator_SPC,
     operator_SPC_password: encryptedPassword,
+    products,
+    enabledInputs: await normalizeCompanyEnabledInputs(input.enabledInputs, products),
+    productTrials: normalizeProductTrials(input.productTrials, products),
   });
 }

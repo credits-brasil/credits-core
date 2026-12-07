@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { FastifyReply, FastifyRequest } from "fastify";
 
 import { findCompanyById } from "@/repositories/company.repository";
+import { findProductByCode } from "@/repositories/product.repository";
+import { intersectEnabledInputs } from "@/use-cases/product";
 import { findValidAccessSession } from "@/repositories/session.repository";
 import { findCompanyUserByCompanyAndUser, findUserById } from "@/repositories/user.repository";
 
@@ -9,6 +11,7 @@ export async function requireUserCompany(
   request: FastifyRequest,
   reply: FastifyReply,
   companyId: string,
+  productCode?: string,
 ) {
   const authorization = request.headers.authorization;
   const token = authorization?.startsWith("Bearer ")
@@ -38,5 +41,22 @@ export async function requireUserCompany(
     return null;
   }
 
-  return { id: user.id, name: user.name, companyId: company.id, companyName: company.name };
+  if (productCode && !(await findProductByCode(productCode))?.active) {
+    await reply.code(403).send({ statusCode: 403, message: "Produto indisponível no momento." });
+    return null;
+  }
+
+  if (productCode && (!company.products.includes(productCode) || !relation.products.includes(productCode))) {
+    await reply.code(403).send({ statusCode: 403, message: "Produto não liberado para este usuário na empresa selecionada." });
+    return null;
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    companyId: company.id,
+    companyName: company.name,
+    // Insumos que o usuário pode consultar: habilitados na empresa e para ele.
+    enabledInputs: intersectEnabledInputs(company.enabledInputs, relation.enabledInputs),
+  };
 }

@@ -1,10 +1,12 @@
 import { AppError } from "@/constants/company";
+import { normalizeCompanyEnabledInputs, normalizeProductCodes } from "@/use-cases/product";
 import { UpdateCompanyInput } from "@/interfaces/company";
 import {
   findCompanyById,
   updateCompany,
 } from "@/repositories/company.repository";
 import { FriendlyError } from "@/utils";
+import { normalizeProductTrials } from "@/utils/product-trials";
 import { decryptCompanyPassword, encryptCompanyPassword } from "@/utils/kms";
 
 export async function companyUpdateUseCase(
@@ -22,6 +24,37 @@ export async function companyUpdateUseCase(
   }
 
   const nextInput = { ...input };
+
+  if (input.products !== undefined) {
+    const products = await normalizeProductCodes(input.products);
+
+    if (!products) {
+      throw new FriendlyError({
+        message: AppError.INVALID_PRODUCTS,
+        context: "company.update.products",
+        code: 400,
+      });
+    }
+
+    nextInput.products = products;
+  }
+
+  // Recalcula sempre que produtos ou insumos mudam: produto recém-liberado sem lista recebe todos os insumos.
+  if (input.enabledInputs !== undefined || input.products !== undefined) {
+    nextInput.enabledInputs = await normalizeCompanyEnabledInputs(
+      input.enabledInputs ?? company.enabledInputs,
+      nextInput.products ?? company.products,
+    );
+  }
+
+  // Degustação só vale para produtos da empresa: produto removido perde a degustação.
+  if (input.productTrials !== undefined || input.products !== undefined) {
+    nextInput.productTrials = normalizeProductTrials(
+      input.productTrials ?? company.productTrials,
+      nextInput.products ?? company.products,
+    );
+  }
+
   const nextOperator = input.operator_SPC?.trim() || company.operator_SPC || "";
   const newPassword = input.operator_SPC_password?.trim();
 
