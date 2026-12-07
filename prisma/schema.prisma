@@ -140,9 +140,7 @@ model VerificationCode {
   admin          Admin?                  @relation(fields: [adminId], references: [id], onDelete: Cascade)
   userId         String?
   user           User?                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  /// PASSWORD_RESET: o código em si. LOGIN_OTP: hash SHA-256 do código.
   code           String
-  /// PASSWORD_RESET: token liberado após validar o código. LOGIN_OTP: token da tentativa de login.
   token          String?                 @unique
   expiresAt      DateTime
   tokenExpiresAt DateTime?
