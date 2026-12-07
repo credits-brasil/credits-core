@@ -17,6 +17,7 @@ import { registerPlatformAudit } from "./hooks/platform-audit";
 import { flushPlatformLogQueue } from "./repositories/platform-log.repository";
 import { flushOrderWriteQueue } from "./repositories/order.repository";
 import { flushSpcOrderSnapshotQueue } from "./repositories/spc-order-persistence.repository";
+import { scheduleVerificationCodesCleanup } from "./jobs/verification-codes-cleanup.job";
 
 const server: FastifyInstance = Fastify({
   logger: true,
@@ -83,6 +84,8 @@ if (keepAliveUrl) {
     }
   });
 }
+
+scheduleVerificationCodesCleanup();
 
 const start = async () => {
   try {

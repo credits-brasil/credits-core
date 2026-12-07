@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import {
   adminWelcomeTemplate,
   EmailContent,
+  loginOtpCodeTemplate,
   passwordResetCodeTemplate,
   userWelcomeTemplate,
 } from "./email-templates";
@@ -27,6 +28,12 @@ interface UserWelcomeEmailInput {
   temporaryPassword: string;
   loginUrl?: string;
 }
+
+/**
+ * Tempo máximo das transações que gravam o cadastro e enviam o e-mail de boas-vindas
+ * (o padrão do Prisma, 5s, é curto para uma chamada externa ao Resend).
+ */
+export const WELCOME_EMAIL_TRANSACTION_TIMEOUT_MS = 20_000;
 
 let resendClient: Resend | null = null;
 
@@ -60,6 +67,17 @@ async function sendEmail(to: string, content: EmailContent) {
   if (error) {
     throw new Error(`Falha ao enviar e-mail via Resend: ${error.message}`);
   }
+}
+
+export async function sendLoginOtpCode(input: PasswordResetCodeInput) {
+  await sendEmail(
+    input.email,
+    loginOtpCodeTemplate({
+      userName: input.userName,
+      verificationCode: input.verificationCode,
+      expirationMinutes: input.expirationMinutes,
+    }),
+  );
 }
 
 export async function sendPasswordResetCode(input: PasswordResetCodeInput) {

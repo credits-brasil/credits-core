@@ -16,39 +16,39 @@ export async function verifyAdminPasswordResetCode(email: string, code: string) 
   const admin = await findAdminByEmail(normalizedEmail);
   if (!admin || admin.status !== "ACTIVE") throw invalid();
 
-  const record = await prisma.passwordResetCode.findFirst({
-    where: { adminId: admin.id, usedAt: null, target: "ADMIN" },
+  const record = await prisma.verificationCode.findFirst({
+    where: { adminId: admin.id, usedAt: null, purpose: "PASSWORD_RESET", target: "ADMIN" },
     orderBy: { createdAt: "desc" },
   });
 
   if (!record || record.attempts >= 5) throw invalid();
-  if (record.codeExpiresAt.getTime() <= Date.now()) {
+  if (record.expiresAt.getTime() <= Date.now()) {
     throw new FriendlyError({
       message: AppError.RESET_TOKEN_EXPIRED, context: "auth.verifyResetCode.expired", code: 410,
     });
   }
 
   if (record.code !== normalizedCode) {
-    await prisma.passwordResetCode.updateMany({
-      where: { id: record.id, usedAt: null, target: "ADMIN" },
+    await prisma.verificationCode.updateMany({
+      where: { id: record.id, usedAt: null, purpose: "PASSWORD_RESET", target: "ADMIN" },
       data: { attempts: { increment: 1 } },
     });
     throw invalid();
   }
 
   const resetToken = randomBytes(32).toString("base64url");
-  const claimed = await prisma.passwordResetCode.updateMany({
+  const claimed = await prisma.verificationCode.updateMany({
     where: {
       id: record.id,
       adminId: admin.id,
-      target: "ADMIN",
+      purpose: "PASSWORD_RESET", target: "ADMIN",
       usedAt: null,
       attempts: { lt: 5 },
-      codeExpiresAt: { gt: new Date() },
+      expiresAt: { gt: new Date() },
     },
     data: {
-      resetToken,
-      resetTokenExpiresAt: new Date(Date.now() + 10 * 60_000),
+      token: resetToken,
+      tokenExpiresAt: new Date(Date.now() + 10 * 60_000),
       attempts: 0,
     },
   });

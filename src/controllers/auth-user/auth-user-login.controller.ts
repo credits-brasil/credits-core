@@ -3,8 +3,11 @@ import { FastifyReply, FastifyRequest } from "fastify";
 import { AppError, AppMessages } from "@/constants/auth";
 import { authUserLoginUseCase } from "@/use-cases/auth-user";
 import { FriendlyError } from "@/utils";
-import { logPlatformAction } from "@/utils/platform-log";
 
+/**
+ * 1ª etapa do login: valida e-mail e senha e envia o código OTP por e-mail.
+ * A sessão só é criada em /api/auth/user/login/verify-otp.
+ */
 export const authUserLoginController = async (
   request: FastifyRequest<{
     Body: { email: string; password: string };
@@ -14,25 +17,12 @@ export const authUserLoginController = async (
   const { email, password } = request.body ?? {};
 
   try {
-    const session = await authUserLoginUseCase(email, password);
-
-    await logPlatformAction(request, {
-      action: "USER_LOGIN",
-      entity: "AUTH",
-      previousState: null,
-      newState: {
-        email,
-        loginAt: new Date().toISOString(),
-      },
-      metadata: {
-        loginType: "USER",
-      },
-    });
+    const challenge = await authUserLoginUseCase(email, password);
 
     return reply.code(200).send({
       statusCode: 200,
-      message: AppMessages.LOGIN_SUCCESS,
-      session,
+      message: AppMessages.LOGIN_OTP_SENT,
+      ...challenge,
     });
   } catch (error: unknown) {
     if (error instanceof FriendlyError) {
@@ -42,6 +32,7 @@ export const authUserLoginController = async (
       });
     }
 
+    console.error("authUserLoginController error:", error);
     return reply.code(500).send({
       statusCode: 500,
       message: AppError.INTERNAL_SERVER_ERROR,

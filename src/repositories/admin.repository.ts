@@ -2,7 +2,7 @@ import { CreateAdminInput, UpdateAdminInput } from "@/interfaces/admin";
 
 import { AdminStatus } from "../generated/prisma/enums";
 
-import { prisma } from "./prisma";
+import { DbClient, prisma } from "./prisma";
 
 const safeSelect = {
   id: true,
@@ -15,8 +15,8 @@ const safeSelect = {
   updatedAt: true,
 } as const;
 
-export const createAdmin = (data: CreateAdminInput & { password: string }) => {
-  return prisma.admin.create({ data, select: safeSelect });
+export const createAdmin = (data: CreateAdminInput & { password: string }, db: DbClient = prisma) => {
+  return db.admin.create({ data, select: safeSelect });
 };
 
 export const findAdminById = (id: string) => {
