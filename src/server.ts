@@ -13,6 +13,7 @@ import { spcRoutes } from "./routes/spc.routes";
 import { adminRoutes } from "./routes/admin.routes";
 import { orderRoutes } from "./routes/order.routes";
 import { platformLogRoutes } from "./routes/platform-log.routes";
+import { productRoutes } from "./routes/product.routes";
 import { registerPlatformAudit } from "./hooks/platform-audit";
 import { flushPlatformLogQueue } from "./repositories/platform-log.repository";
 import { flushOrderWriteQueue } from "./repositories/order.repository";
@@ -40,6 +41,7 @@ server.register(spcRoutes);
 server.register(adminRoutes);
 server.register(orderRoutes);
 server.register(platformLogRoutes);
+server.register(productRoutes);
 
 server.addHook("onResponse", (_request, _reply, done) => {
   setImmediate(() => {

@@ -8,6 +8,8 @@ const safeSelect = {
   userId: true,
   role: true,
   status: true,
+  products: true,
+  enabledInputs: true,
   createdAt: true,
   updatedAt: true,
   user: {
@@ -35,13 +37,15 @@ const safeSelect = {
   },
 } as const;
 
-export const createCompanyUser = (companyId: string, userId: string, data: { role?: string; status?: string }, db: DbClient = prisma) => {
+export const createCompanyUser = (companyId: string, userId: string, data: { role?: string; status?: string; products?: string[]; enabledInputs?: Record<string, Record<string, string[]>> }, db: DbClient = prisma) => {
   return db.companyUser.create({
     data: {
       companyId,
       userId,
       role: data.role as any,
       status: data.status as any,
+      products: data.products,
+      enabledInputs: data.enabledInputs,
     },
     select: safeSelect,
   });
@@ -84,6 +88,8 @@ export const listUsersWithCompanies = () => {
           id: true,
           role: true,
           status: true,
+          products: true,
+          enabledInputs: true,
           createdAt: true,
           updatedAt: true,
           company: {
@@ -101,12 +107,14 @@ export const listUsersWithCompanies = () => {
   });
 };
 
-export const updateCompanyUser = (id: string, data: { role?: string; status?: string }, db: DbClient = prisma) => {
+export const updateCompanyUser = (id: string, data: { role?: string; status?: string; products?: string[]; enabledInputs?: Record<string, Record<string, string[]>> }, db: DbClient = prisma) => {
   return db.companyUser.update({
     where: { id },
     data: {
       role: data.role as any,
       status: data.status as any,
+      products: data.products,
+      enabledInputs: data.enabledInputs,
     },
     select: safeSelect,
   });
