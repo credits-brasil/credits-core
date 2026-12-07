@@ -5,7 +5,11 @@ import {
   createAdmin,
   findAdminByEmailOrCpf,
 } from "@/repositories/admin.repository";
-import { sendAdminWelcomeEmail } from "@/services/email.service";
+import { prisma } from "@/repositories/prisma";
+import {
+  sendAdminWelcomeEmail,
+  WELCOME_EMAIL_TRANSACTION_TIMEOUT_MS,
+} from "@/services/email.service";
 
 export async function adminCreateUseCase(input: CreateAdminInput) {
   const name = input.name?.trim();
@@ -33,24 +37,38 @@ export async function adminCreateUseCase(input: CreateAdminInput) {
     });
   }
 
-  const admin = await createAdmin({
-    name,
-    cpf,
-    email,
-    password: hashPassword(password),
-    firstAccess: true,
-  });
+  // O e-mail é enviado dentro da transação: se o envio falhar, o admin não é gravado.
+  return prisma.$transaction(
+    async (transaction) => {
+      const admin = await createAdmin(
+        {
+          name,
+          cpf,
+          email,
+          password: hashPassword(password),
+          firstAccess: true,
+        },
+        transaction,
+      );
 
-  try {
-    await sendAdminWelcomeEmail({
-      email: admin.email,
-      name: admin.name,
-      temporaryPassword: password,
-      loginUrl: process.env.FRONTEND_URL || "https://controle-sistema.creditsbrasil.com.br",
-    });
-  } catch (error) {
-    console.error("Failed to send admin welcome email", error);
-  }
+      try {
+        await sendAdminWelcomeEmail({
+          email: admin.email,
+          name: admin.name,
+          temporaryPassword: password,
+          loginUrl: process.env.FRONTEND_URL || "https://controle-sistema.creditsbrasil.com.br",
+        });
+      } catch (error) {
+        console.error("Failed to send admin welcome email", error);
+        throw new FriendlyError({
+          message: AppError.WELCOME_EMAIL_FAILED,
+          context: "admin.create.welcomeEmail",
+          code: 502,
+        });
+      }
 
-  return admin;
+      return admin;
+    },
+    { timeout: WELCOME_EMAIL_TRANSACTION_TIMEOUT_MS },
+  );
 }

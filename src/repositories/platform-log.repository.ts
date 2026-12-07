@@ -56,7 +56,8 @@ const maskMongoUri = (uri: string | null | undefined) => {
     return "none";
   }
 
-  return uri.replace(/(:\/\/)([^:@/]+)(:[^@/]*)(@)/, "$1***$3$4");
+  // Esconde usuário e senha.
+  return uri.replace(/(:\/\/)[^@/]+@/, "$1***:***@");
 };
 
 export const describeMongoFailure = (error: unknown, context: string) => {

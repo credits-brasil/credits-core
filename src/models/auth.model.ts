@@ -9,6 +9,15 @@ export interface AuthLoginBody {
   password: string;
 }
 
+export interface AuthLoginOtpVerifyBody {
+  challengeToken: string;
+  code: string;
+}
+
+export interface AuthLoginOtpResendBody {
+  challengeToken: string;
+}
+
 export interface AuthForgotPasswordBody {
   email: string;
 }

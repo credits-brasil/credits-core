@@ -23,21 +23,21 @@ export async function authResetPasswordUseCase(email: string, token: string, new
 
   const password = hashPassword(newPassword);
   return prisma.$transaction(async (transaction) => {
-    const record = await transaction.passwordResetCode.findFirst({
+    const record = await transaction.verificationCode.findFirst({
       where: {
         adminId: admin.id,
-        target: "ADMIN",
-        resetToken: normalizedToken,
+        purpose: "PASSWORD_RESET", target: "ADMIN",
+        token: normalizedToken,
         usedAt: null,
       },
       orderBy: { createdAt: "desc" },
     });
 
-    if (!record || !record.resetTokenExpiresAt || record.resetTokenExpiresAt.getTime() <= Date.now()) {
+    if (!record || !record.tokenExpiresAt || record.tokenExpiresAt.getTime() <= Date.now()) {
       throw invalid();
     }
 
-    const consumed = await transaction.passwordResetCode.updateMany({
+    const consumed = await transaction.verificationCode.updateMany({
       where: { id: record.id, usedAt: null },
       data: { usedAt: new Date() },
     });
