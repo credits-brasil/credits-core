@@ -63,6 +63,43 @@ model SpcInput {
   @@map("spc_inputs")
 }
 
+/// Produto que pode ser liberado para as empresas. A integração de cada um (consulta, rotas, telas) fica no código.
+model Product {
+  code      String         @id
+  name      String
+  type      ProductType    @default(SPC)
+  sortOrder Int            @default(0)
+  /// Produto inativo some do menu e é recusado nas consultas; a configuração das empresas fica guardada.
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  inputs    ProductInput[]
+
+  @@map("products")
+}
+
+/// Fornecedor/integração do produto.
+enum ProductType {
+  SPC
+}
+
+/// Insumo opcional oferecido por um produto. O manager habilita ou desabilita cada um.
+model ProductInput {
+  id           String       @id @default(uuid())
+  productCode  String
+  product      Product      @relation(fields: [productCode], references: [code])
+  typeDocument TypeDocument
+  inputCode    String
+  label        String
+  enabled      Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([productCode, typeDocument, inputCode])
+  @@index([productCode])
+  @@map("product_inputs")
+}
+
 model Company {
   id                     String        @id @default(uuid())
   cnpj                   String
@@ -72,6 +109,13 @@ model Company {
   limit_consults_daily   Int           @default(0)
   limit_consults_monthly Int           @default(0)
   status                 CompanyStatus @default(ACTIVE)
+  /// Códigos dos produtos liberados para a empresa (ex.: "325"), da tabela products.
+  products               String[]      @default([])
+  /// Insumos habilitados para a empresa, por produto e tipo de documento: { "325": { "CPF": ["78"] } }.
+  enabledInputs          Json          @default("{}")
+  /// Produtos em degustação: { "325": { "startsAt": "2026-12-01", "endsAt": "2026-12-31", "maxConsultations": 50 } }.
+  /// Fora do período ou acima do máximo, as consultas do produto são recusadas.
+  productTrials          Json          @default("{}")
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
   users                  CompanyUser[]
@@ -160,6 +204,11 @@ model CompanyUser {
   userId    String            @map("operatorId")
   role      UserRole          @default(USER)
   status    UserCompanyStatus @default(ACTIVE)
+  /// Produtos que o usuário pode consultar nesta empresa. Vale só o que a empresa também libera.
+  products  String[]          @default([])
+  /// Insumos habilitados para o usuário nesta empresa, por produto e tipo de documento: { "325": { "CPF": ["78"] } }.
+  /// Vale só o que a empresa também habilita.
+  enabledInputs Json          @default("{}")
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
   company   Company           @relation(fields: [companyId], references: [id])

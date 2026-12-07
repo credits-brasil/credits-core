@@ -65,6 +65,11 @@ async function createSession(user: {
         cnpj: company.cnpj,
         role: company.role,
         companyStatus: company.companyStatus,
+        // Usados pela plataforma para montar o menu, esconder insumos e marcar degustações.
+        // O backend continua validando tudo em cada consulta.
+        products: company.products,
+        enabledInputs: company.enabledInputs,
+        productTrials: company.productTrials,
       })),
     },
   };

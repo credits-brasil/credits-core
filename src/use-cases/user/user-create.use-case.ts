@@ -1,4 +1,5 @@
 import { AppError } from "@/constants/user";
+import { normalizeProductCodes, normalizeUserEnabledInputs } from "@/use-cases/product";
 import { findCompanyById } from "@/repositories/company.repository";
 import {
   createCompanyUser,
@@ -55,9 +56,26 @@ export const getDuplicateUserErrorMessage = ({
   return AppError.USER_ALREADY_EXISTS;
 };
 
+/**
+ * Valida os produtos escolhidos para o usuário: precisam ser conhecidos e liberados para a empresa.
+ */
+export async function normalizeUserProducts(value: unknown, companyProducts: string[]) {
+  const products = await normalizeProductCodes(value);
+
+  if (!products || products.some((code) => !companyProducts.includes(code))) {
+    throw new FriendlyError({
+      message: AppError.INVALID_PRODUCTS,
+      context: "user.products.validation",
+      code: 400,
+    });
+  }
+
+  return products;
+}
+
 export async function userCreateUseCase(
   companyId: string,
-  input: { user?: string; name: string; cpf: string; email?: string; phone: string; role?: "ADMIN" | "USER" | "OPERATOR"; status?: "ACTIVE" | "INACTIVE" },
+  input: { user?: string; name: string; cpf: string; email?: string; phone: string; role?: "ADMIN" | "USER" | "OPERATOR"; status?: "ACTIVE" | "INACTIVE"; products?: string[]; enabledInputs?: Record<string, Record<string, string[]>> },
 ) {
   const company = await findCompanyById(companyId);
   const normalizedRole = normalizeUserRole(input.role);
@@ -69,6 +87,13 @@ export async function userCreateUseCase(
       code: 404,
     });
   }
+
+  const products = await normalizeUserProducts(input.products, company.products);
+  const enabledInputs = normalizeUserEnabledInputs(
+    input.enabledInputs,
+    products,
+    company.enabledInputs,
+  );
 
   const name = input.name.trim();
   const cpf = input.cpf.trim();
@@ -174,6 +199,8 @@ export async function userCreateUseCase(
             {
               role: normalizeUserRole(input.role ?? existingRelation.role),
               status: input.status ?? "ACTIVE",
+              products,
+              enabledInputs,
             },
             transaction,
           )
@@ -183,6 +210,8 @@ export async function userCreateUseCase(
             {
               role: normalizedRole,
               status: input.status ?? "ACTIVE",
+              products,
+              enabledInputs,
             },
             transaction,
           );

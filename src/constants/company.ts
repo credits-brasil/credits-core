@@ -3,6 +3,7 @@ export enum AppError {
   INVALID_PAYLOAD = "Campos obrigatórios não informados.",
   COMPANY_NOT_FOUND = "Empresa não encontrada.",
   COMPANY_ALREADY_EXISTS = "Já existe uma empresa cadastrada com este CNPJ.",
+  INVALID_PRODUCTS = "Selecione ao menos um produto válido para a empresa.",
 }
 
 export enum AppMessages {

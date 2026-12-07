@@ -7,6 +7,9 @@ export interface CreateCompanyInput {
   operator_SPC_password?: string;
   limit_consults_daily?: number;
   limit_consults_monthly?: number;
+  products?: string[];
+  enabledInputs?: Record<string, Record<string, string[]>>;
+  productTrials?: Record<string, { startsAt: string; endsAt: string; maxConsultations: number }>;
 }
 
 export interface UpdateCompanyInput {
@@ -16,5 +19,8 @@ export interface UpdateCompanyInput {
   operator_SPC_password?: string;
   limit_consults_daily?: number;
   limit_consults_monthly?: number;
+  products?: string[];
+  enabledInputs?: Record<string, Record<string, string[]>>;
+  productTrials?: Record<string, { startsAt: string; endsAt: string; maxConsultations: number }>;
   status?: CompanyStatus;
 }

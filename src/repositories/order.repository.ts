@@ -6,6 +6,7 @@ import {
   getConsultationPeriodStarts,
   isConsultationLimitReached,
 } from "@/utils/company-consultation-limits";
+import { formatTrialDate, getTrialWindow, parseProductTrials } from "@/utils/product-trials";
 
 export type CreateOrderInput = {
   id?: string;
@@ -71,6 +72,7 @@ export const createOrder = (data: CreateOrderInput) =>
         cnpj: true,
         limit_consults_daily: true,
         limit_consults_monthly: true,
+        productTrials: true,
       },
     });
 
@@ -104,6 +106,49 @@ export const createOrder = (data: CreateOrderInput) =>
         context: "order.create.monthly-limit",
         code: 429,
       });
+    }
+
+    // Os nomes de produto das consultas começam pelo código ("325-spc-maxi").
+    const productCode = data.productName.split("-")[0];
+    const trial = parseProductTrials(company.productTrials)[productCode];
+
+    if (trial) {
+      const { start, end } = getTrialWindow(trial);
+      const now = new Date();
+
+      if (now < start) {
+        throw new FriendlyError({
+          message: `A degustação deste produto começa em ${formatTrialDate(trial.startsAt)}.`,
+          context: "order.create.trial-not-started",
+          code: 403,
+        });
+      }
+
+      if (now >= end) {
+        throw new FriendlyError({
+          message: `A degustação deste produto terminou em ${formatTrialDate(trial.endsAt)}.`,
+          context: "order.create.trial-ended",
+          code: 403,
+        });
+      }
+
+      // Consultas que falharam não gastam a degustação.
+      const trialCount = await transaction.order.count({
+        where: {
+          company_id: data.companyId,
+          product_name: { startsWith: `${productCode}-` },
+          status: { not: "FAILED" },
+          createdAt: { gte: start, lt: end },
+        },
+      });
+
+      if (trialCount >= trial.maxConsultations) {
+        throw new FriendlyError({
+          message: `Limite de ${trial.maxConsultations} consultas da degustação deste produto atingido.`,
+          context: "order.create.trial-limit",
+          code: 403,
+        });
+      }
     }
 
     return transaction.order.create({
